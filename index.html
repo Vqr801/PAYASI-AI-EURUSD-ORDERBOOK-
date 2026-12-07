@@ -1,0 +1,147 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PAYASI AI EUR/USD ORDER BOOK</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1220;color:#fff;font-family:Arial,sans-serif;padding:14px}
+header{text-align:center;padding:16px 5px}
+h2{margin:4px;color:#43a5ff}
+.sub{color:#9ba9bd;font-size:13px}
+.status{background:#252f40;padding:12px;border-radius:9px;text-align:center;margin:12px 0;color:#ffca65}
+.price{text-align:center;background:#172438;padding:18px;border-radius:12px;margin:12px 0}
+.price small{color:#aab8cc}
+#mid{font-size:30px;font-weight:bold;margin-top:8px}
+.panel{background:#131f30;border-radius:12px;padding:12px;margin:12px 0}
+h3{margin:4px 0 12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:11px 5px;text-align:right;border-bottom:1px solid #29384c}
+th:first-child,td:first-child{text-align:left}
+th{color:#aab8cc}
+.sell{color:#ff6565}
+.buy{color:#35db91}
+.empty{text-align:center;color:#91a0b5;padding:15px}
+input,button{width:100%;padding:12px;border-radius:8px;border:1px solid #41516a;background:#101a2a;color:white;margin-top:8px}
+button{background:#1769bd;font-weight:bold}
+footer{text-align:center;color:#8291a7;font-size:12px;padding:15px}
+</style>
+</head>
+<body>
+<header>
+<h2>PAYASI AI</h2>
+<div class="sub">EUR/USD LIVE ORDER BOOK</div>
+<div class="sub">5 SELL LEVELS • 5 BUY LEVELS</div>
+</header>
+
+<div class="status" id="status">● DATA NOT CONNECTED — वास्तविक डेटा की प्रतीक्षा</div>
+
+<div class="price">
+<small>EUR / USD — LIVE MID PRICE</small>
+<div id="mid">--.----</div>
+<small id="updated">अभी कोई लाइव डेटा नहीं</small>
+</div>
+
+<div class="panel">
+<h3 class="sell">SELL / ASK LEVELS</h3>
+<table>
+<thead><tr><th>Level</th><th>Price</th><th>Quantity</th></tr></thead>
+<tbody id="asks"></tbody>
+</table>
+</div>
+
+<div class="panel">
+<h3 class="buy">BUY / BID LEVELS</h3>
+<table>
+<thead><tr><th>Level</th><th>Price</th><th>Quantity</th></tr></thead>
+<tbody id="bids"></tbody>
+</table>
+</div>
+
+<div class="panel">
+<h3>LIVE DATA CONNECTION</h3>
+<div class="sub">JForex Backend WebSocket Address</div>
+<input id="wsurl" placeholder="wss://your-server-address">
+<button onclick="connectFeed()">CONNECT LIVE DATA</button>
+<div class="sub" id="connection">Backend अभी सेट नहीं है।</div>
+</div>
+
+<footer>
+PAYASI AI • EUR/USD • READ ONLY ORDER BOOK<br>
+केवल वास्तविक उपलब्ध Market Depth डेटा
+</footer>
+
+<script>
+let socket=null;
+
+function emptyRows(id){
+ const body=document.getElementById(id);
+ body.innerHTML="";
+ for(let i=1;i<=5;i++){
+  const tr=document.createElement("tr");
+  tr.innerHTML='<td>Level '+i+'</td><td>--</td><td>--</td>';
+  body.appendChild(tr);
+ }
+}
+emptyRows("asks");
+emptyRows("bids");
+
+function connectFeed(){
+ const url=document.getElementById("wsurl").value.trim();
+ if(!url.startsWith("wss://") && !url.startsWith("ws://")){
+  document.getElementById("connection").textContent="सही WebSocket address डालें।";
+  return;
+ }
+ if(socket) socket.close();
+ try{
+  socket=new WebSocket(url);
+  socket.onopen=()=>{
+   document.getElementById("status").textContent="● CONNECTED — DATA की प्रतीक्षा";
+   document.getElementById("connection").textContent="Backend connected.";
+  };
+  socket.onmessage=(event)=>{
+   try{
+    const d=JSON.parse(event.data);
+    if(!Array.isArray(d.asks)||!Array.isArray(d.bids)) return;
+    document.getElementById("mid").textContent=
+      Number(d.mid).toFixed(5);
+    render("asks",d.asks,"sell");
+    render("bids",d.bids,"buy");
+    document.getElementById("updated").textContent=
+      "Last update: "+new Date().toLocaleTimeString("en-IN");
+    document.getElementById("status").textContent="● LIVE DATA RECEIVED";
+   }catch(e){}
+  };
+  socket.onclose=()=>{
+   document.getElementById("status").textContent="● DATA DISCONNECTED";
+   document.getElementById("connection").textContent="Connection बंद हो गया।";
+  };
+  socket.onerror=()=>{
+   document.getElementById("status").textContent="● CONNECTION ERROR";
+  };
+ }catch(e){
+  document.getElementById("connection").textContent="Connection error.";
+ }
+}
+
+function render(id,levels,cls){
+ const body=document.getElementById(id);
+ body.innerHTML="";
+ levels.slice(0,5).forEach((x,i)=>{
+  const tr=document.createElement("tr");
+  const p=document.createElement("td");
+  const q=document.createElement("td");
+  const l=document.createElement("td");
+  l.textContent="Level "+(i+1);
+  p.textContent=Number(x.price).toFixed(5);
+  q.textContent=Number(x.quantity).toLocaleString();
+  p.className=cls;
+  tr.append(l,p,q);
+  body.appendChild(tr);
+ });
+}
+</script>
+</body>
+</html>
